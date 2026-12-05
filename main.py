@@ -1,25 +1,51 @@
 #!/usr/bin/env python3
-"""THE SATURDAY GLOBE — entrypoint for news-image-20261205.
+"""Saturday Globe entrypoint.
 
-Copies the pre-rendered front page (entry.png, drawn locally with PIL by
-render.py) into the grader's output directory. Standard library only, no
-network, fully deterministic: the same bytes are written on every run.
+Writes the front page for 5 December 2026 to the grader output folder.
+The image itself is pre-rendered (see render.py); this program only moves
+its bytes, so two runs always produce the same file.
 """
+
+import hashlib
 import os
 import shutil
 import sys
+from pathlib import Path
+
+
+def entry_png():
+    return Path(__file__).resolve().parent / "entry.png"
+
+
+def output_dir():
+    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path(__file__).resolve().parent / "out"
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    source = os.path.join(here, "entry.png")
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or os.path.join(here, "out")
-    target = os.path.join(out_dir, "entry.png")
-    shutil.copyfile(source, target)
-    size = os.path.getsize(target)
-    print("wrote %s (%d bytes)" % (target, size))
+    source = entry_png()
+    destination_dir = output_dir()
+    if not os.environ.get("MAKEFUN_OUTPUT_DIR"):
+        destination_dir.mkdir(parents=True, exist_ok=True)
+    destination = destination_dir / "entry.png"
+    shutil.copyfile(source, destination)
+    if sha256_of(source) != sha256_of(destination):
+        print("copy mismatch: %s" % destination, file=sys.stderr)
+        return 1
+    print("entry.png written to %s (%d bytes)"
+          % (destination, destination.stat().st_size))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
